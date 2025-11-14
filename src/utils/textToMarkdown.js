@@ -1,54 +1,69 @@
 /**
  * Convert plain text to markdown format
- * Handles headings, lists, bold, italic, links, and code blocks
+ * Intelligently detects patterns and converts them to markdown
  */
 export const textToMarkdown = (text) => {
   if (!text.trim()) return '';
 
-  let markdown = text;
+  const lines = text.split('\n');
+  const markdown = [];
 
-  // Convert headings (lines starting with # or numbered like "1. Heading")
-  markdown = markdown.replace(/^(#{1,6})\s+(.+)$/gm, '$1 $2');
+  for (let i = 0; i < lines.length; i++) {
+    let line = lines[i];
 
-  // Convert bold text (**text** or __text__)
-  markdown = markdown.replace(/\*\*(.+?)\*\*/g, '**$1**');
-  markdown = markdown.replace(/__(.+?)__/g, '__$1__');
+    // Skip empty lines
+    if (!line.trim()) {
+      markdown.push('');
+      continue;
+    }
 
-  // Convert italic text (*text* or _text_)
-  markdown = markdown.replace(/\*(.+?)\*/g, '*$1*');
-  markdown = markdown.replace(/_(.+?)_/g, '_$1_');
+    // Detect headings (ALL CAPS or Title Case on single line, or lines with multiple words)
+    if (line.match(/^[A-Z][A-Z\s]+$/) && line.length < 50) {
+      line = `## ${line}`;
+    }
+    // Detect subheadings (Title Case)
+    else if (line.match(/^[A-Z][a-z]+(\s[A-Z][a-z]+)*$/) && line.length < 50 && !line.includes('.')) {
+      line = `### ${line}`;
+    }
+    // Detect bullet points (lines starting with -, *, or •)
+    else if (line.match(/^[\-\*•]\s+/)) {
+      line = line.replace(/^[\-\*•]\s+/, '- ');
+    }
+    // Detect numbered lists
+    else if (line.match(/^\d+[\.\)]\s+/)) {
+      line = line.replace(/^\d+[\.\)]\s+/, (match) => {
+        const num = match.match(/^\d+/)[0];
+        return `${num}. `;
+      });
+    }
+    // Detect bold patterns (WORDS IN CAPS or *word*)
+    else {
+      // Convert ALL CAPS words (3+ chars) to bold
+      line = line.replace(/\b([A-Z]{3,})\b/g, '**$1**');
+      
+      // Convert *text* to bold
+      line = line.replace(/\*([^*]+)\*/g, '**$1**');
+      
+      // Convert _text_ to italic
+      line = line.replace(/_([^_]+)_/g, '*$1*');
+    }
 
-  // Convert URLs to markdown links [text](url)
-  markdown = markdown.replace(
-    /(?<![\[\(])(https?:\/\/[^\s\)]+)/g,
-    '[$1]($1)'
-  );
+    // Convert URLs to markdown links
+    line = line.replace(
+      /(https?:\/\/[^\s]+)/g,
+      '[$1]($1)'
+    );
 
-  // Convert unordered lists (lines starting with - or *)
-  markdown = markdown.replace(/^[\-\*]\s+(.+)$/gm, '- $1');
+    markdown.push(line);
+  }
 
-  // Convert ordered lists (lines starting with numbers)
-  markdown = markdown.replace(/^\d+\.\s+(.+)$/gm, (match, content) => {
-    const lineNum = markdown.split('\n').indexOf(match) + 1;
-    return `${lineNum}. ${content}`;
-  });
+  // Join lines and clean up
+  let result = markdown.join('\n');
+  
+  // Remove multiple consecutive blank lines
+  result = result.replace(/\n{3,}/g, '\n\n');
 
-  // Convert code blocks (text between backticks)
-  markdown = markdown.replace(/`([^`]+)`/g, '`$1`');
-
-  // Convert multi-line code blocks (text between triple backticks)
-  markdown = markdown.replace(/```([\s\S]*?)```/g, '```$1```');
-
-  // Convert blockquotes (lines starting with >)
-  markdown = markdown.replace(/^>\s+(.+)$/gm, '> $1');
-
-  // Convert horizontal rules (---, ***, ___)
-  markdown = markdown.replace(/^(\-{3,}|\*{3,}|_{3,})$/gm, '---');
-
-  // Clean up extra whitespace
-  markdown = markdown.replace(/\n{3,}/g, '\n\n');
-
-  return markdown.trim();
+  return result.trim();
 };
 
 /**
